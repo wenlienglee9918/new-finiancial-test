@@ -1,0 +1,82 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  # 支援在 GitHub 網頁的 Actions 分頁手動觸發部署
+  workflow_dispatch:
+
+# GitHub Pages 部署所需的最小權限
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同一時間只允許一個部署任務，避免互相覆蓋
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build static frontend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify frontend syntax
+        run: node --check app.js
+
+      - name: Package static assets (allowlist only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          mkdir -p dist
+
+          # 只複製純前端靜態檔案，絕不將 .env、server.js、package.json 或 node_modules 部署上線
+          for file in index.html styles.css app.js; do
+            if [[ ! -f "$file" ]]; then
+              echo "ERROR: Required file '$file' is missing." >&2
+              exit 1
+            fi
+            cp "$file" "dist/$file"
+          done
+
+          # 停用 Jekyll 處理，確保靜態檔案原樣輸出
+          touch dist/.nojekyll
+
+          # 安全檢查：確認沒有任何敏感檔或後端檔混入
+          for forbidden in .env .env.example server.js package.json package-lock.json node_modules; do
+            if [[ -e "dist/$forbidden" ]]; then
+              echo "ERROR: Forbidden file '$forbidden' detected in dist/." >&2
+              exit 1
+            fi
+          done
+
+          echo "Files staged for GitHub Pages:"
+          ls -la dist
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy artifact
+        id: deployment
+        uses: actions/deploy-pages@v4

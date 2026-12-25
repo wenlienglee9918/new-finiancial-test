@@ -1,0 +1,20 @@
+{
+  "name": "personal-finance-dashboard",
+  "version": "1.1.0",
+  "description": "個人財務儀表板（含 Gemini API 文字與 PDF 智慧擷取匯入功能）",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@google/genai": "^3.8.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "multer": "^2.0.0"
+  }
+}
